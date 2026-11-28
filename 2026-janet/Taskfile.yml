@@ -1,0 +1,58 @@
+# This file was written by Damien Dart, <damiendart@pobox.com>. This is
+# free and unencumbered software released into the public domain. For
+# more information, please refer to the accompanying "UNLICENCE" file.
+
+---
+
+version: '3'
+
+output: 'prefixed'
+
+tasks:
+  default:
+    deps:
+      - task: 'start'
+
+  ci:
+    cmds:
+      - task: 'clean'
+      - task: 'dependencies'
+    desc: 'Run all CI-related tasks'
+
+  clean:
+    cmds:
+      - 'rm -fr .local .task'
+    desc: 'Delete all caches and third-party dependencies'
+
+  dependencies:
+    cmds:
+      - task: 'dependencies:janet'
+      - task: 'dependencies:spork'
+
+  dependencies:janet:
+    cmds:
+      - 'curl --location --output janet-src.tar.gz "https://github.com/janet-lang/janet/archive/refs/tags/v1.43.1.tar.gz"'
+      - 'echo "01e82762eac894af315db2e1e0cecdf3a935a27e2cde79ec1b8840a8a5ae0e85 janet-src.tar.gz" | sha256sum --check --quiet -'
+      - 'tar -f janet-src.tar.gz -xz --one-top-level --strip-components=1'
+      - 'make -C janet-src -j'
+      - 'make -C janet-src install'
+      - 'make -C janet-src install-jpm-git'
+      - defer: 'rm -rf janet-src janet-src.tar.gz'
+    desc: 'Compile and install Janet v1.43.1 at the project level'
+    env:
+      PREFIX: '{{ .ROOT_DIR }}/.local'
+
+  dependencies:spork:
+    cmds:
+      - './.local/bin/jpm install spork'
+    desc: 'Install the Spork utility library'
+
+  start:
+    cmds:
+      - task: 'ci'
+    desc: 'Run all development environment setup tasks'
+
+  format:
+    cmds:
+      - './.local/bin/janet-format *.janet'
+    desc: 'Run "janet-format" on all Janet files'
